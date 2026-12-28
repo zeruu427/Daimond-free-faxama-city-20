@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ڤەکرنا کامیرێ — Camera Link</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-2: #1b2434;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f3f6fb;
+      --muted: #9aa7bd;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #10b981;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #182338 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 540px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .link-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .camera-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 26px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 16px;
+      transition: transform 0.15s ease, background 0.15s ease;
+      cursor: pointer;
+    }
+
+    .camera-link:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      min-height: 20px;
+      margin-bottom: 16px;
+    }
+
+    .status.error {
+      color: #fca5a5;
+    }
+
+    .status.ok {
+      color: #6ee7b7;
+    }
+
+    .camera-panel {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .camera-panel.active {
+      display: flex;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: #253249;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: transparent;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    button.danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+    }
+
+    .viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #06090f;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    video.mirrored {
+      transform: scaleX(-1);
+    }
+
+    .shots-section {
+      margin-top: 8px;
+    }
+
+    .shots-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .shots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 10px;
+    }
+
+    .shot-item {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .shot-item img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      display: block;
+    }
+
+    .shot-item a {
+      display: block;
+      text-align: center;
+      font-size: 12px;
+      padding: 6px;
+      color: #93c5fd;
+      text-decoration: none;
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    /* Permission Modal (Allow / Cancel) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 12, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 390px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal h2 {
+      font-size: 18px;
+      margin-bottom: 8px;
+    }
+
+    .modal p {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .btn-cancel {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .btn-allow {
+      background: var(--success);
+      border: none;
+      color: #052e16;
+    }
+
+    .btn-allow:hover {
+      background: #059669;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="header">
+      <div class="badge">HTTPS Camera Link</div>
+      <h1>ڤەکرنا کامیرێ ب ڕێیا لینکێ</h1>
+      <p class="subtitle">دەستێ خو بدە سەر لینکێ ل خوارێ، پاشی Allow هەلبژێرە دا کامیرە بهێتە ڤەکرن.</p>
+    </div>
+
+    <div class="link-box">
+      <a href="#cameraPanel" id="openCameraLink" class="camera-link" role="button">
+        <span>ڤەکرنا کامیرێ (Open Camera)</span>
+      </a>
+    </div>
+
+    <div id="statusText" class="status">چاڤەڕێی کلیککرنا لینکێ یە...</div>
+
+    <section id="cameraPanel" class="camera-panel" aria-live="polite">
+      <div class="controls-row">
+        <button type="button" id="switchCameraBtn">گوهۆڕینا کامیرێ (پشت / پێش)</button>
+        <button type="button" id="captureBtn" class="primary">گرتنا وێنەی (Capture)</button>
+        <button type="button" id="stopCameraBtn" class="danger">گرتنا کامیرێ</button>
+      </div>
+
+      <div class="viewport">
+        <video id="videoPreview" autoplay playsinline muted></video>
+      </div>
+
+      <div class="shots-section">
+        <div class="shots-title">وێنەیێن گرتی</div>
+        <div id="shotsGrid" class="shots-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Allow / Cancel Modal -->
+  <div id="permissionModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <h2 id="modalTitle">مۆلەتا کامیرێ دڤێت</h2>
+      <p>دڤێت کامیرە بهێتە ڤەکرن دا بشێی وێنەی بگری. دێ ڕێکێ دەی؟</p>
+      <div class="modal-actions">
+        <button type="button" id="cancelBtn" class="btn-cancel">Cancel</button>
+        <button type="button" id="allowBtn" class="btn-allow">Allow</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="captureCanvas" style="display: none;"></canvas>
+
+  <script>
+    const openCameraLink = document.getElementById('openCameraLink');
+    const permissionModal = document.getElementById('permissionModal');
+    const allowBtn = document.getElementById('allowBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const cameraPanel = document.getElementById('cameraPanel');
+    const videoPreview = document.getElementById('videoPreview');
+    const switchCameraBtn = document.getElementById('switchCameraBtn');
+    const captureBtn = document.getElementById('captureBtn');
+    const stopCameraBtn = document.getElementById('stopCameraBtn');
+    const captureCanvas = document.getElementById('captureCanvas');
+    const shotsGrid = document.getElementById('shotsGrid');
+    const statusText = document.getElementById('statusText');
+
+    let currentStream = null;
+    // Start with rear/back camera ('environment') as requested; toggle to 'user' (front)
+    let facingMode = 'environment';
+
+    function setStatus(msg, type = '') {
+      statusText.textContent = msg;
+      statusText.className = 'status' + (type ? ' ' + type : '');
+    }
+
+    function openModal() {
+      permissionModal.classList.add('open');
+      allowBtn.focus();
+    }
+
+    function closeModal() {
+      permissionModal.classList.remove('open');
+    }
+
+    function stopStream() {
+      if (currentStream) {
+        currentStream.getTracks().forEach((track) => track.stop());
+        currentStream = null;
+      }
+      videoPreview.srcObject = null;
+    }
+
+    async function startCamera(mode) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setStatus('ڤی براوزەری پشتەڤانیا getUserMedia ناکەت یان پێویستی ب HTTPS هەیە.', 'error');
+        return;
+      }
+
+      stopStream();
+      setStatus('کامیرە دهێتە ڤەکرن...', '');
+
+      const constraintsList = [
+        { video: { facingMode: { exact: mode } }, audio: false },
+        { video: { facingMode: mode }, audio: false },
+        { video: true, audio: false }
+      ];
+
+      let stream = null;
+      let lastError = null;
+
+      for (const constraints of constraintsList) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(constraints);
+          break;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+
+      if (!stream) {
+        const reason = lastError && lastError.name ? ` (${lastError.name})` : '';
+        setStatus('نەهاتە ڤەکرن: مۆلەت نەهاتە دان یان کامیرە نینە' + reason, 'error');
+        return;
+      }
+
+      currentStream = stream;
+      videoPreview.srcObject = stream;
+      videoPreview.classList.toggle('mirrored', mode === 'user');
+      cameraPanel.classList.add('active');
+
+      const label = mode === 'environment' ? 'کامیرەیا پشتێ (Back)' : 'کامیرەیا پێشێ (Front)';
+      setStatus(`${label} ڤەبوو — کلیک ل Capture بکە بۆ گرتنا وێنەی.`, 'ok');
+    }
+
+    function capturePhoto() {
+      if (!currentStream || !videoPreview.videoWidth || !videoPreview.videoHeight) {
+        setStatus('هێشتا ڤیدیۆیا کامیرێ ئامادە نینە.', 'error');
+        return;
+      }
+
+      const w = videoPreview.videoWidth;
+      const h = videoPreview.videoHeight;
+      captureCanvas.width = w;
+      captureCanvas.height = h;
+
+      const ctx = captureCanvas.getContext('2d');
+      ctx.save();
+      if (facingMode === 'user') {
+        ctx.translate(w, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(videoPreview, 0, 0, w, h);
+      ctx.restore();
+
+      const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.92);
+
+      const item = document.createElement('div');
+      item.className = 'shot-item';
+
+      const img = document.createElement('img');
+      img.src = dataUrl;
+      img.alt = 'وێنەیێ گرتی';
+
+      const downloadLink = document.createElement('a');
+      downloadLink.href = dataUrl;
+      downloadLink.download = `camera-${Date.now()}.jpg`;
+      downloadLink.textContent = 'داگرتن (Save)';
+
+      item.appendChild(img);
+      item.appendChild(downloadLink);
+      shotsGrid.prepend(item);
+
+      setStatus('وێنە هاتە گرتن.', 'ok');
+    }
+
+    openCameraLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      openModal();
+    });
+
+    cancelBtn.addEventListener('click', () => {
+      closeModal();
+      setStatus('هاتە هەلوەشاندن (Cancel).', '');
+    });
+
+    allowBtn.addEventListener('click', async () => {
+      closeModal();
+      await startCamera(facingMode);
+    });
+
+    switchCameraBtn.addEventListener('click', async () => {
+      facingMode = facingMode === 'environment' ? 'user' : 'environment';
+      await startCamera(facingMode);
+    });
+
+    captureBtn.addEventListener('click', capturePhoto);
+
+    stopCameraBtn.addEventListener('click', () => {
+      stopStream();
+      cameraPanel.classList.remove('active');
+      setStatus('کامیرە هاتە گرتن.', '');
+    });
+
+    permissionModal.addEventListener('click', (e) => {
+      if (e.target === permissionModal) {
+        closeModal();
+        setStatus('هاتە هەلوەشاندن (Cancel).', '');
+      }
+    });
+
+    window.addEventListener('beforeunload', stopStream);
+  </script>
+</body>
+</html>
